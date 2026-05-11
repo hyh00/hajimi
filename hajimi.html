@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>桌宠狗蓝牙遥控器</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; margin-top: 50px; background-color: #f0f0f0; }
+        button { padding: 15px 30px; margin: 10px; font-size: 18px; border-radius: 10px; border: none; background-color: #4CAF50; color: white; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        button:active { background-color: #45a049; transform: translateY(2px); }
+        .red-btn { background-color: #f44336; }
+        #status { font-weight: bold; margin: 20px; color: #333; }
+        .control-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 300px; margin: 0 auto; }
+        .action-pad { margin-top: 30px; }
+    </style>
+</head>
+<body>
+
+    <h1>桌宠狗蓝牙遥控器</h1>
+    <button id="connectBtn" class="red-btn">连接蓝牙机器狗</button>
+    <div id="status">状态: 未连接</div>
+
+    <!-- 方向控制区 -->
+    <div class="control-pad">
+        <div></div>
+        <button onclick="sendCommand('@QIANJIN#$')">前进</button>
+        <div></div>
+        <button onclick="sendCommand('@ZUOZHUAN#$')">左转</button>
+        <button onclick="sendCommand('@HOUTUI#$')">后退</button>
+        <button onclick="sendCommand('@YOUZHUAN#$')">右转</button>
+    </div>
+
+    <!-- 动作控制区 -->
+    <div class="action-pad">
+        <button onclick="sendCommand('@LIZHENG#$')">立正</button>
+        <button onclick="sendCommand('@PAXIA#$')">趴下</button>
+        <button onclick="sendCommand('@WOSHOU#$')">握手</button>
+        <button onclick="sendCommand('@YAOBAI#$')">摇摆</button>
+        <button onclick="sendCommand('@ZUOFUWOCHENG#$')">俯卧撑</button>
+    </div>
+
+    <script>
+        let myCharacteristic;
+
+        // 【关键配置】这里填写你蓝牙模块的 UUID
+        // 常见的低功耗蓝牙透传模块（如 JDY-31, ATK-BLE）通常使用 ffe0 和 ffe1
+        const SERVICE_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb'; 
+        const CHARACTERISTIC_UUID = '0000ffe1-0000-1000-8000-00805f9b34fb';
+
+        document.getElementById('connectBtn').addEventListener('click', async () => {
+            try {
+                document.getElementById('status').innerText = '正在搜索蓝牙设备...';
+                
+                // 弹出浏览器的蓝牙选择框 (过滤所有提供此服务的设备)
+                const device = await navigator.bluetooth.requestDevice({
+                    filters: [{services: [SERVICE_UUID]}] // 如果找不到，可以尝试去掉这行，改用 acceptAllDevices: true
+                });
+
+                document.getElementById('status').innerText = '正在连接到: ' + device.name;
+                
+                const server = await device.gatt.connect();
+                const service = await server.getPrimaryService(SERVICE_UUID);
+                myCharacteristic = await service.getCharacteristic(CHARACTERISTIC_UUID);
+
+                document.getElementById('status').innerText = '状态: 连接成功！可以控制了！';
+                document.getElementById('status').style.color = 'green';
+                document.getElementById('connectBtn').innerText = '已连接';
+
+            } catch (error) {
+                console.error("连接失败:", error);
+                document.getElementById('status').innerText = '连接失败: ' + error.message;
+                document.getElementById('status').style.color = 'red';
+            }
+        });
+
+        // 发送字符串命令的函数
+        async function sendCommand(commandString) {
+            if (!myCharacteristic) {
+                alert('请先连接蓝牙！');
+                return;
+            }
+            try {
+                // 将字符串 (如 "@QIANJIN#$") 转换为 UTF-8 字节数组
+                let encoder = new TextEncoder();
+                let data = encoder.encode(commandString);
+                
+                // 通过蓝牙发送出去
+                await myCharacteristic.writeValue(data);
+                console.log("已发送: " + commandString);
+            } catch (error) {
+                console.error("发送失败:", error);
+                document.getElementById('status').innerText = '发送失败: ' + error;
+            }
+        }
+    </script>
+</body>
+</html>
